@@ -82,6 +82,9 @@ A background session that ends its turn needing Dave is listed by `claude agents
    comment, both are left alone: it is an answer Dave has not seen. Nothing is posted.
 6. At most 3 new asks per pass. A later block (new `updatedAt`) comments again on the same card.
    `--no-asks` turns it off; `--dry-run` writes nothing.
+7. A card the dispatcher made (`Answer: ...`) goes to done, and out of the Inbox, once its session
+   is over: the job file says `done`, or the session is off the list. Only from doing, so a card
+   Dave moved stays where he put it. A card the dispatcher found is never moved.
 
 state.json keeps `asks` (`{session id: {task, comment, since, at, flagged, created}}`; `flagged` and
 `created` say whether the dispatcher set the flag or made the card) and `ask_cards` (each session's
@@ -232,7 +235,7 @@ The service is `deploy/kanzo-dispatch.service` (see `deploy/README.md`).
 
 ---
 
-> **Version:** v7 · created 2026-11-21 13:26 EST · updated 2026-11-28 16:09 EST
-> **Changes:** v7 2026-11-28 `push.phones` in status.json and the last push result kept across a restart, for the Slack fallback. v6 2026-11-28 a waiting session with a process is typed into; no ask comment when the agent asked on the card itself; one dispatcher per state file. v5 2026-11-28 "Sessions that wait on Dave": a blocked background session's ask on its card, his answer resumes or reaches it; `asks` in status.json; flags `--ask-after`, `--ask-project`, `--no-asks`. v4 2026-11-24 Push: content-free Web Push when an agent answers, `push_key` and `push` in status.json, `--no-push`. v3 2026-11-24 status.json for the board ("What the board shows"); `@claude start`; nudge, then flag; burst guard; resume an ended session; idle stop on done cards; pictures in a follow-up; flags `--status`, `--burst`, `--idle-stop`. v2 2026-11-23 a comment goes to the live session already on the card; `@claude new`; stop only detaches an adopted session. v1 initial.
+> **Version:** v8 · created 2026-11-21 13:26 EST · updated 2026-12-10 04:35 EST
+> **Changes:** v8 2026-12-10 an ask card the dispatcher made goes to done when its session ends (kanzo#356). v7 2026-11-28 `push.phones` in status.json and the last push result kept across a restart, for the Slack fallback. v6 2026-11-28 a waiting session with a process is typed into; no ask comment when the agent asked on the card itself; one dispatcher per state file. v5 2026-11-28 "Sessions that wait on Dave": a blocked background session's ask on its card, his answer resumes or reaches it; `asks` in status.json; flags `--ask-after`, `--ask-project`, `--no-asks`. v4 2026-11-24 Push: content-free Web Push when an agent answers, `push_key` and `push` in status.json, `--no-push`. v3 2026-11-24 status.json for the board ("What the board shows"); `@claude start`; nudge, then flag; burst guard; resume an ended session; idle stop on done cards; pictures in a follow-up; flags `--status`, `--burst`, `--idle-stop`. v2 2026-11-23 a comment goes to the live session already on the card; `@claude new`; stop only detaches an adopted session. v1 initial.
 > **This file:** /home/claude/dev/kanzo/agent/dispatch/README.md (repo dwertz-at-blenko/kanzo, branch public-url)
 > **Session:** b1475961-06d7-40b0-9eff-f2b47896b6bb · vps as claude · cwd /home/claude/dev

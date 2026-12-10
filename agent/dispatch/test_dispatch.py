@@ -1259,6 +1259,57 @@ class Asks(Base):
         self.assertTrue(self.human(tid))                 # still waits on Dave in the Inbox
         self.assertEqual(self.d.st["asks"], {})
 
+    def drop_agent(self, short):
+        path = os.path.join(self.fake_dir, "agents.json")
+        with open(path) as f:
+            agents = [a for a in json.load(f) if a["id"] != short]
+        with open(path, "w") as f:
+            json.dump(agents, f)
+
+    def status_of(self, tid):
+        return http("GET", f"/api/tasks/{tid}")["task"]["status"]
+
+    def test_a_made_card_goes_to_done_when_its_session_ends(self):
+        self.d = self.dispatcher(ask_project="nolink")
+        self.waiting("0a50001a")
+        self.d.tick()
+        tid = self.asked("0a50001a")["task"]
+        self.unblock("0a50001a")
+        self.d.tick()
+        self.assertEqual(self.status_of(tid), "doing")   # working again: the card stays open
+        self.job("0a50001a", state="done", updatedAt=kd.iso(time.time()))
+        cleared = self.record_clears()
+        self.d.tick()
+        self.assertEqual(self.status_of(tid), "done")
+        self.assertIn([int(tid)], cleared)
+        self.assertNotIn("sid-0a50001a", self.d.st["ask_cards"])
+
+    def test_a_made_card_goes_to_done_when_its_session_leaves_the_list(self):
+        self.d = self.dispatcher(ask_project="nolink")
+        self.waiting("0a50001b")
+        self.d.tick()
+        tid = self.asked("0a50001b")["task"]
+        self.drop_agent("0a50001b")
+        self.d.claude.listed_at = 0                      # read the list again now
+        self.d.tick()
+        self.assertEqual(self.status_of(tid), "done")
+
+    def test_a_found_card_and_a_card_dave_moved_stay_put(self):
+        found = self.card()
+        self.waiting("0a50001c", calls=self.wrote(found))
+        self.d.tick()
+        self.assertFalse(self.asked("0a50001c")["created"])
+        before = self.status_of(found)
+        self.d = self.dispatcher(ask_project="nolink")
+        self.waiting("0a50001d")
+        self.d.tick()
+        moved = self.asked("0a50001d")["task"]
+        self.d.board.set_status(moved, "review")
+        for short in ("0a50001c", "0a50001d"):
+            self.job(short, state="done", updatedAt=kd.iso(time.time()))
+        self.d.tick()
+        self.assertEqual((self.status_of(found), self.status_of(moved)), (before, "review"))
+
     def test_a_second_episode_comments_again_on_the_same_card(self):
         self.d = self.dispatcher(ask_project="nolink")
         self.waiting("0a50000d")
