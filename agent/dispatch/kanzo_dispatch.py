@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Version: v8 · created 2026-11-21 13:26 EST · updated 2026-11-28 16:09 EST
+# Version: v9 · created 2026-11-21 13:26 EST · updated 2026-12-10 04:35 EST
 # Changes: v1 watch the board for Dave's @claude comments and run one background Claude session per card.
 #          v2 2026-11-23 any comment by Dave starts or reaches the session; "[note]" comments are skipped.
 #          v3 2026-11-23 a comment goes to the live session already working the card (background or a
@@ -20,6 +20,7 @@
 #          v8 2026-11-28 status.json `push.phones` (subscribed browsers whose label says Android or iOS);
 #             the last push result survives a restart (`push_last` in state.json). The Slack fallback
 #             reads both: it stays on until a phone is subscribed and the last push was accepted.
+#          v9 2026-12-10 an ask card the dispatcher made goes to done when its session ends (kanzo#356).
 # This file: /home/claude/dev/kanzo/agent/dispatch/kanzo_dispatch.py (repo dwertz-at-blenko/kanzo, branch public-url)
 # Session: b1475961-06d7-40b0-9eff-f2b47896b6bb · vps as claude · cwd /home/claude/dev
 """kanzo-dispatch: delegate a card to Claude by commenting on it.
@@ -515,6 +516,9 @@ class Board:
 
     def flag_human(self, task_id, on=True):
         self.tool("update_task", {"id": int(task_id), "human": bool(on)})
+
+    def set_status(self, task_id, status):
+        self.tool("update_task", {"id": int(task_id), "status": status})
 
 
 def highest_comment_id(db_path):
@@ -1717,6 +1721,7 @@ class Dispatcher:
                 self.ask(sid, a, job, short, since, entry)
             except (BoardError, KeyError, TypeError, ValueError) as e:   # never the loop's problem
                 log.warning("ask for session %s not posted: %s", short, e)
+        self.close_ask_cards(listed, waiting)
         self.forget_ask_cards()
 
     def ask_since(self, sid, job):
@@ -1877,6 +1882,37 @@ class Dispatcher:
                 log.error("could not clear human on card #%s: %s", tid, e)
         self.board.clear_inbox([tid])
         log.info("ask on #%s ended", tid)
+
+    def close_ask_cards(self, listed, waiting):
+        """A card the dispatcher made for a waiting session goes to done once that session is over: its
+        job file says done, or it is off the session list. Only from doing, so a card Dave moved stays
+        where he put it; a card the dispatcher found is never touched."""
+        cards, open_ = self.st.get("ask_cards", {}), self.st.get("asks", {})
+        by_sid = {a.get("sessionId"): a for a in listed if a.get("sessionId")}
+        for sid, rec in list(cards.items()):
+            if not rec.get("created") or sid in open_ or sid in waiting:
+                continue
+            a = by_sid.get(sid)
+            if a is not None and self.claude.job(a.get("id") or sid[:8]).get("state") != "done":
+                continue
+            tid = str(rec.get("task"))
+            card = self.st["cards"].get(tid)
+            if (card and card.get("session_id") != sid) or tid in {q["task"] for q in self.st["queue"]}:
+                continue                                 # another session or a queued start has it now
+            if self.dry:
+                log.info("dry run: would close the ask card #%s", tid)
+                continue
+            try:
+                data = self.board.task(tid)
+                if data and data["task"].get("status") == "doing":
+                    self.board.set_status(tid, "done")
+                    self.board.clear_inbox([tid])
+                    log.info("ask card #%s closed: its session ended", tid)
+            except BoardError as e:
+                log.warning("ask card #%s not closed yet: %s", tid, e)
+                continue                                 # the next pass tries again
+            del cards[sid]
+            self.save()
 
     def forget_ask_cards(self):
         """Drop the remembered ask card of a session not seen asking for KEEP_FOR."""
