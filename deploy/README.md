@@ -47,10 +47,21 @@ The board side of push (the manifest, `/sw.js`, the icons and `/api/push`) ships
 2. Install: `ln -sf ~/dev/kanzo/deploy/kanzo-dispatch.service ~/.config/systemd/user/ && systemctl --user daemon-reload && systemctl --user enable --now kanzo-dispatch` (after a change to the unit: `systemctl --user daemon-reload && systemctl --user restart kanzo-dispatch`)
 3. Log: `journalctl --user -u kanzo-dispatch -f`. After two start failures in a row it stops starting sessions until `systemctl --user restart kanzo-dispatch`.
 
+## Remote MCP for cloud sessions
+
+`/mcp-remote` is the board's MCP for Claude sessions in Anthropic's cloud (kanzo#255). Two locks:
+
+| Lock | What |
+|---|---|
+| Bearer | `KANZO_REMOTE_BEARER` in `dev-vps-runtime`, injected by `run-kanzo.sh`. Unset = 404; missing or wrong = 401. No `delete_task`; writes are tagged `cloud` |
+| Access | Its own Access app on `kanzo.blenko.cloud/mcp-remote`, one Bypass policy for Anthropic's range `160.79.104.0/21` (Dave approved 2026-12-12). Any other address gets 403; the rest of the board keeps its login |
+
+Check or repair the Access side: `deploy/cf-mcp-remote.sh` (dry run), `deploy/cf-mcp-remote.sh apply`.
+
 ---
 
-> **Version:** v7 · created 2026-11-05 18:55 EST · updated 2026-11-24
-> **Changes:** v7 2026-11-24 kanzo-dispatch starts through `deploy/run-dispatch.sh` for the Web Push key; push features on the board. v1 initial. v2 2026-11-07 LCARS theme on, seeded projects. v3 2026-11-07 theme toggle. v4 2026-11-12 three-way theme engine, Skeletal default, fork pushed to github.com/dwertz-at-blenko/kanzo (session 421baa4d). v5 2026-11-21 deploy only through deploy/deploy.sh: commit stamp, features.txt, rollback (session b1475961-06d7-40b0-9eff-f2b47896b6bb). v6 2026-11-21 kanzo-dispatch section (same session).
+> **Version:** v8 · created 2026-11-05 18:55 EST · updated 2026-12-12
+> **Changes:** v8 2026-12-12 remote MCP: bearer plus the path-only Access bypass, `cf-mcp-remote.sh`. v7 2026-11-24 kanzo-dispatch starts through `deploy/run-dispatch.sh` for the Web Push key; push features on the board. v1 initial. v2 2026-11-07 LCARS theme on, seeded projects. v3 2026-11-07 theme toggle. v4 2026-11-12 three-way theme engine, Skeletal default, fork pushed to github.com/dwertz-at-blenko/kanzo (session 421baa4d). v5 2026-11-21 deploy only through deploy/deploy.sh: commit stamp, features.txt, rollback (session b1475961-06d7-40b0-9eff-f2b47896b6bb). v6 2026-11-21 kanzo-dispatch section (same session).
 > **This file:** /home/claude/dev/kanzo/deploy/README.md
 > **Session:** 08cf0c04-265c-4b64-8e18-d5679b1a650d · vps as claude · cwd /home/claude/dev
 > **Resume:** ssh -t blenko-claude 'cd /home/claude/dev && claude --resume 08cf0c04-265c-4b64-8e18-d5679b1a650d'   (from the Mac)
